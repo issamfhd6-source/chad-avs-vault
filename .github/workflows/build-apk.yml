@@ -1,1 +1,41 @@
+name: Build Signed Release APK
 
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - run: npm install
+      - run: |
+          if [ ! -d "android" ]; then npx cap add android; fi
+          npx cap sync android
+      - name: Generate Official Keystore & Build Signed APK
+        run: |
+          keytool -genkeypair -v -keystore android/app/release-key.keystore \
+            -alias chad_avs_key -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass chad123456 -keypass chad123456 \
+            -dname "CN=ChadAVS, OU=Vault, O=ChadAVS, L=Baniyas, S=Tartus, C=SY"
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease \
+            -Pandroid.injected.signing.store.file=release-key.keystore \
+            -Pandroid.injected.signing.store.password=chad123456 \
+            -Pandroid.injected.signing.key.alias=chad_avs_key \
+            -Pandroid.injected.signing.key.password=chad123456
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Chad-AVS-Signed-APK
+          path: android/app/build/outputs/apk/release/app-release.apk
+          
