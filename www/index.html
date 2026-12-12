@@ -1,1 +1,180 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chad A. V. S</title>
+  <style>
+    :root {
+      --bg:#141414; --s2:#161616; --s3:#101010; --bd:#383838; --tx:#f2f2f2; --mu:#b5b5b5;
+      --ok:#4b7c4b; --wn:#8a6d2b; --bad:#8a3b3b; --inf:#3a6f8f; --pr:#7fc67f; --sv:#d4b25a;
+    }
+    * { box-sizing:border-box; font-family:Tahoma,Arial,sans-serif; }
+    body { margin:0; padding:10px; background:var(--bg); color:var(--tx); }
+    .wrap { max-width:700px; margin:0 auto; padding-bottom:30px; }
+    .top-bar { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--bd); padding-bottom:8px; margin-bottom:10px; }
+    .box-card { border:1px solid #4a4a4a; background:#1e1e1e; padding:12px; margin-bottom:10px; border-radius:8px; }
+    .cb-card { border-color:#4a6fa5; background:#1a2233; }
+    .sv-card { border-color:#8a6d2b; background:#241f12; }
+    .big { font-size:1.3rem; font-weight:bold; margin:4px 0; }
+    .mu { color:var(--mu); font-size:0.8rem; }
+    .grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
+    .row-2 { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:6px; }
+    button { background:#252525; color:var(--tx); border:1px solid #525252; padding:10px; border-radius:6px; cursor:pointer; font-size:0.85rem; }
+    .btn-ok { border-color:var(--ok); } .btn-wn { border-color:var(--wn); } .btn-bad { border-color:var(--bad); }
+    .btn-sm { padding:4px 8px; font-size:0.75rem; } .btn-block { width:100%; }
+    input, select { width:100%; padding:8px; background:var(--s3); color:var(--tx); border:1px solid #4a4a4a; border-radius:6px; margin-bottom:6px; }
+    .modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.88); padding:10px; overflow-y:auto; z-index:100; }
+    .modal.open { display:block; }
+    .box { max-width:660px; margin:10px auto; background:#1b1b1b; border:1px solid #525252; padding:12px; border-radius:8px; }
+    .tabs { display:flex; gap:4px; margin-bottom:10px; border-bottom:1px solid var(--bd); }
+    .tab { flex:1; background:transparent; border:none; border-bottom:2px solid transparent; color:var(--mu); }
+    .tab.active { color:var(--tx); border-bottom-color:var(--ok); font-weight:bold; }
+    .panel { border:1px solid var(--bd); background:var(--s2); padding:10px; margin-bottom:8px; border-radius:6px; }
+    .card { border:1px solid var(--bd); background:#151515; padding:8px; margin-bottom:6px; border-radius:6px; }
+    .card-top { display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; }
+    .notice { border:1px solid var(--wn); background:#221d11; padding:8px; border-radius:6px; margin-bottom:6px; font-size:0.82rem; }
+    .toast { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); background:#111; border:1px solid #777; padding:8px 14px; border-radius:6px; display:none; z-index:200; font-size:0.82rem; }
+    .toast.show { display:block; }
+    .calc-keys { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top-bar"><strong>🛡️ Chad A. V. S</strong><button class="btn-sm btn-bad" id="exitAppBtn">خروج</button></div>
 
+  <div class="box-card cb-card">
+    <div class="mu">🏦 صندوق النقد (إيداع مباشر + الربح الصافي)</div>
+    <div class="big" id="cbNew">0 ل.س</div><div class="mu" id="cbUsd">0.00 $</div>
+  </div>
+  <div class="box-card">
+    <div class="mu">💰 إجمالي الأصناف</div>
+    <div class="big" id="vNew">0 ل.س</div><div class="mu" id="vUsd">0.00 $</div>
+    <div class="mu" style="margin-top:6px;">الربح الصافي: <strong style="color:var(--pr)" id="pNet">0</strong> | الأصلي: <strong id="pOrig">0</strong></div>
+  </div>
+  <div class="box-card sv-card">
+    <div class="mu">🪙 التوفير المتاح</div>
+    <div class="big" style="color:var(--sv)" id="svNew">0 ل.س</div><div class="mu" id="svUsd">0.00 $</div>
+  </div>
+
+  <div class="panel">
+    <div class="row-2">
+      <input type="number" id="rateInput" step="any" placeholder="سعر الصرف (1$ = ل.س)" />
+      <button class="btn-ok" id="saveRateBtn">حفظ الصرف (<span id="rateBadge">0</span>)</button>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <button class="btn-ok" data-open="moneyModal">💰 الأموال</button>
+    <button class="btn-wn" data-open="expenseModal">📤 المصروفات</button>
+    <button class="btn-wn" data-open="debtsModal">📋 الديون</button>
+    <button data-open="calcModal">🧮 الحاسبة</button>
+    <button class="btn-ok" data-open="backupModal">💾 النسخ</button>
+    <button class="btn-bad" data-open="adminModal">⚙️ الإدارة</button>
+  </div>
+  <input type="file" id="importFileInput" accept=".json" style="display:none;" />
+</div>
+
+<!-- نافذة الأموال -->
+<div class="modal" id="moneyModal"><div class="box">
+  <div class="card-top"><strong>💰 إدارة الأموال</strong><button class="btn-sm btn-bad" data-close="moneyModal">رجوع</button></div>
+  <div class="tabs">
+    <button class="tab active" data-tab="tVault">الأصناف</button>
+    <button class="tab" data-tab="tCb">صندوق النقد</button>
+    <button class="tab" data-tab="tDepLog">السجل</button>
+  </div>
+  <div class="tc" id="tVault">
+    <div class="panel">
+      <div class="row-2"><input id="newCatName" placeholder="اسم الصنف" /><input type="number" id="newCatProfit" step="any" max="10" placeholder="ربح لكل 10 ل.س" /></div>
+      <button class="btn-ok btn-block" id="addCatBtn">➕ إضافة صنف</button>
+    </div>
+    <div class="panel">
+      <div class="row-2"><select id="depCatSelect"></select><select id="depCurrSelect"><option value="new">ل.س</option><option value="usd">$</option></select></div>
+      <div class="row-2"><input type="number" id="depAmt" step="any" placeholder="مبلغ الإيداع" /><input id="depNote" placeholder="بيان" /></div>
+      <button class="btn-ok btn-block" id="addDepBtn">💵 إيداع في الصنف</button>
+    </div>
+    <div id="catList"></div>
+  </div>
+  <div class="tc" id="tCb" style="display:none;">
+    <div class="panel">
+      <div class="row-2"><select id="cbCurr"><option value="new">ل.س</option><option value="usd">$</option></select><input type="number" id="cbAmt" step="any" placeholder="المبلغ" /></div>
+      <input id="cbNote" placeholder="البيان" />
+      <button class="btn-ok btn-block" id="addCbBtn">🏦 إيداع في صندوق النقد</button>
+    </div>
+    <div id="cbLogList"></div>
+  </div>
+  <div class="tc" id="tDepLog" style="display:none;"><div id="depLogList"></div></div>
+</div></div>
+
+<!-- نافذة المصروفات -->
+<div class="modal" id="expenseModal"><div class="box">
+  <div class="card-top"><strong>📤 المصروفات والسحب</strong><button class="btn-sm btn-bad" data-close="expenseModal">رجوع</button></div>
+  <div class="tabs">
+    <button class="tab active" data-tab="tExpCat">مصروف صنف</button>
+    <button class="tab" data-tab="tExpExt">خارجي</button>
+    <button class="tab" data-tab="tExpPers">سحب شخصي</button>
+    <button class="tab" data-tab="tExpLog">السجل</button>
+  </div>
+  <div class="tc" id="tExpCat"><div class="panel">
+    <div class="row-2"><select id="expCatSelect"></select><select id="expCurr"><option value="new">ل.س</option><option value="usd">$</option></select></div>
+    <div class="row-2"><input type="number" id="expAmt" step="any" placeholder="المبلغ" /><input id="expNote" placeholder="البيان" /></div>
+    <button class="btn-bad btn-block" id="submitExpBtn">صرف من الصنف</button>
+  </div></div>
+  <div class="tc" id="tExpExt" style="display:none;"><div class="panel">
+    <div class="row-2"><select id="extCurr"><option value="new">ل.س</option><option value="usd">$</option></select><input type="number" id="extAmt" step="any" placeholder="المبلغ" /></div>
+    <input id="extNote" placeholder="البيان" />
+    <div id="suppBox" class="notice" style="display:none;">
+      <div id="suppMsg"></div><select id="suppCatSelect"></select>
+      <button class="btn-wn btn-block" id="confirmSuppBtn">تأكيد السحب الذكي</button>
+    </div>
+    <button class="btn-bad btn-block" id="submitExtBtn">تنفيذ المصروف الخارجي</button>
+  </div></div>
+  <div class="tc" id="tExpPers" style="display:none;"><div class="panel">
+    <div class="row-2"><input type="number" id="persAmt" step="any" placeholder="المبلغ من التوفير (ل.س)" /><input id="persNote" placeholder="البيان" /></div>
+    <button class="btn-bad btn-block" id="submitPersBtn">سحب من التوفير</button>
+  </div><div id="persLogList"></div></div>
+  <div class="tc" id="tExpLog" style="display:none;"><div id="expLogList"></div></div>
+</div></div>
+
+<!-- نافذة الديون -->
+<div class="modal" id="debtsModal"><div class="box">
+  <div class="card-top"><strong>📋 الديون</strong><button class="btn-sm btn-bad" data-close="debtsModal">رجوع</button></div>
+  <div class="tabs"><button class="tab active" data-tab="tDebtNew">دين جديد</button><button class="tab" data-tab="tDebtLog">سجل الديون</button></div>
+  <div class="tc" id="tDebtNew"><div class="panel">
+    <div class="row-2"><select id="debtDir"><option value="mine">دين لي</option><option value="owe">دين عليي</option></select><input id="debtPerson" placeholder="الاسم" /></div>
+    <div class="row-2"><select id="debtCurr"><option value="new">ل.س</option><option value="usd">$</option></select><input type="number" id="debtAmt" step="any" placeholder="المبلغ" /></div>
+    <select id="debtScope"><option value="general">صندوق النقد</option><option value="category">مرتبط بصنف (وهمي)</option></select>
+    <select id="debtCatSelect" style="display:none;"></select>
+    <input id="debtNote" placeholder="ملاحظة" />
+    <button class="btn-ok btn-block" id="submitDebtBtn">حفظ الدين</button>
+  </div></div>
+  <div class="tc" id="tDebtLog" style="display:none;"><div id="debtLogList"></div></div>
+</div></div>
+
+<!-- نافذة الحاسبة والنسخ والإدارة -->
+<div class="modal" id="calcModal"><div class="box">
+  <div class="card-top"><strong>🧮 الحاسبة</strong><button class="btn-sm btn-bad" data-close="calcModal">رجوع</button></div>
+  <div class="panel" style="direction:ltr;text-align:left;"><div id="calcExpr" class="mu"></div><div id="calcRes" class="big">0</div></div>
+  <div class="calc-keys" id="calcKeys">
+    <button data-k="C" class="btn-bad">C</button><button data-k="DEL">⌫</button><button data-k="/">÷</button><button data-k="*">×</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="-">−</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="+">+</button>
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="=" class="btn-ok">=</button>
+    <button data-k="0">0</button><button data-k="00">00</button><button data-k=".">.</button><button id="applyCalcBtn" class="btn-wn">ترحيل</button>
+  </div>
+</div></div>
+
+<div class="modal" id="backupModal"><div class="box">
+  <div class="card-top"><strong>💾 النسخ الاحتياطي</strong><button class="btn-sm btn-bad" data-close="backupModal">رجوع</button></div>
+  <button class="btn-ok btn-block" id="exportBtn" style="margin-bottom:8px;">📤 تصدير نسخة JSON</button>
+  <button class="btn-wn btn-block" id="importBtn">📥 استيراد نسخة JSON</button>
+</div></div>
+
+<div class="modal" id="adminModal"><div class="box">
+  <div class="card-top"><strong>⚙️ الإدارة</strong><button class="btn-sm btn-bad" data-close="adminModal">رجوع</button></div>
+  <div id="archList"></div>
+  <button class="btn-bad btn-block" id="resetBtn">🗑️ تفريغ جميع البيانات</button>
+</div></div>
+
+<div class="toast" id="toast"></div>
+  
