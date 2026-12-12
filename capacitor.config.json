@@ -1,0 +1,6 @@
+{
+  "appId": "com.chad.avs.vault",
+  "appName": "Chad A. V. S",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}
