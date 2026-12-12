@@ -234,6 +234,71 @@ function dedUnifiedCb(amt, curr) {
     const take = Math.min(state[p1], rem); state[p1] -= take; rem -= take;
     if (rem > 1e-5) state[p2] = Math.max(0, state[p2] - conv(rem, curr, curr === "new" ? "usd" : "new"));
   }
+  
+  if (fromProf > 0) {
+    let remOrig = (fromProf * 5) / 4;
+    for (const c of state.cats) { const tk = Math.min(c.origP, remOrig); c.origP -= tk; remOrig -= tk; }
+  }
+  return true;
+}
+ </script>
+ <script>
+// === القسم 2: النواة والحسابات ===
+const KEY = "CHAD_A_V_S_VAULT_V6";
+let state = { rate:0, cbNew:0, cbUsd:0, cbDeps:[], cats:[], deps:[], exps:[], pers:[], debts:[] };
+let pendingSupp = null, calcExpr = "";
+
+const $ = id => document.getElementById(id);
+const rUsd = n => Math.round(((Number(n)||0) + Number.EPSILON) * 100) / 100;
+const fNew = n => (Number(n)||0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const fUsd = n => rUsd(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nowStr = () => new Date().toLocaleString("ar-SY");
+const gid = p => p + "_" + Date.now() + "_" + Math.random().toString(36).slice(2,6);
+function toast(m) { const t=$("toast"); t.textContent=m; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),3000); }
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+function load() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) Object.assign(state, d); } catch(_){} }
+
+function conv(amt, from, to) {
+  const v = Number(amt)||0; if (!v || from === to) return to === "usd" ? rUsd(v) : v;
+  if (state.rate <= 0) return NaN;
+  return from === "usd" ? v * state.rate : rUsd(v / state.rate);
+}
+function catBalIn(cat, curr) {
+  return curr === "new" ? cat.bNew + (state.rate > 0 ? cat.bUsd * state.rate : 0)
+                        : rUsd(cat.bUsd + (state.rate > 0 ? cat.bNew / state.rate : 0));
+}
+function addCatBal(cat, amt, curr) { if (curr === "new") cat.bNew += amt; else cat.bUsd = rUsd(cat.bUsd + amt); }
+function dedCatBal(cat, amt, curr) {
+  let rem = curr === "usd" ? rUsd(amt) : amt;
+  if (catBalIn(cat, curr) + 1e-5 < rem) return false;
+  const p1 = curr === "new" ? "bNew" : "bUsd", p2 = curr === "new" ? "bUsd" : "bNew";
+  const take = Math.min(cat[p1], rem);
+  cat[p1] = curr === "usd" ? rUsd(cat[p1] - take) : cat[p1] - take;
+  rem = curr === "usd" ? rUsd(rem - take) : rem - take;
+  if (rem > 1e-5) { const need = conv(rem, curr, curr === "new" ? "usd" : "new"); cat[p2] = Math.max(0, cat[p2] - need); }
+  return true;
+}
+function getTotals() {
+  let vNew = 0, origP = 0;
+  state.cats.forEach(c => { vNew += c.bNew + (state.rate > 0 ? c.bUsd * state.rate : 0); origP += c.origP || 0; });
+  const savAll = origP / 5, netP = origP - savAll;
+  const persUsed = state.pers.reduce((s, p) => s + p.amt, 0);
+  const availSav = Math.max(0, savAll - persUsed);
+  const cbDirect = state.cbNew + (state.rate > 0 ? state.cbUsd * state.rate : 0);
+  const cbTotal = cbDirect + netP;
+  return { vNew, origP, netP, availSav, cbDirect, cbTotal };
+}
+function dedUnifiedCb(amt, curr) {
+  const inNew = curr === "new" ? amt : conv(amt, "usd", "new");
+  const t = getTotals();
+  if (Number.isNaN(inNew) || t.cbTotal + 1e-5 < inNew) return false;
+  const fromDir = Math.min(t.cbDirect, inNew), fromProf = Math.max(0, inNew - fromDir);
+  if (fromDir > 0) {
+    let rem = curr === "new" ? fromDir : conv(fromDir, "new", "usd");
+    const p1 = curr === "new" ? "cbNew" : "cbUsd", p2 = curr === "new" ? "cbUsd" : "cbNew";
+    const take = Math.min(state[p1], rem); state[p1] -= take; rem -= take;
+    if (rem > 1e-5) state[p2] = Math.max(0, state[p2] - conv(rem, curr, curr === "new" ? "usd" : "new"));
+  }
   if (fromProf > 0) {
     let remOrig = (fromProf * 5) / 4;
     for (const c of state.cats) { const tk = Math.min(c.origP, remOrig); c.origP -= tk; remOrig -= tk; }
