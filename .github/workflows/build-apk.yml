@@ -23,14 +23,14 @@ jobs:
           npx cap sync android
       - name: Generate Official Keystore & Build Signed APK
         run: |
-          keytool -genkeypair -v -keystore android/app/release-key.keystore \
+          cd android
+          keytool -genkeypair -v -keystore "$PWD/release-key.keystore" \
             -alias chad_avs_key -keyalg RSA -keysize 2048 -validity 10000 \
             -storepass chad123456 -keypass chad123456 \
             -dname "CN=ChadAVS, OU=Vault, O=ChadAVS, L=Baniyas, S=Tartus, C=SY"
-          cd android
           chmod +x gradlew
-          ./gradlew assembleRelease \
-            -Pandroid.injected.signing.store.file=release-key.keystore \
+          ./gradlew assembleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$PWD/release-key.keystore" \
             -Pandroid.injected.signing.store.password=chad123456 \
             -Pandroid.injected.signing.key.alias=chad_avs_key \
             -Pandroid.injected.signing.key.password=chad123456
