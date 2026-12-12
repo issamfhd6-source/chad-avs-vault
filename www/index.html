@@ -339,4 +339,110 @@ function renderAll() {
   $("archList").innerHTML = state.cats.filter(c=>c.arch).map(c => `<div class="card card-top"><span>${c.name}</span><button class="btn-sm btn-ok" onclick="restCat('${c.id}')">استعادة</button></div>`).join("");
 }
   </script>
+  <script>
+// === القسم 4: العمليات والأحداث ===
+document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => { renderAll(); $(b.dataset.open).classList.add("open"); });
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => $(b.dataset.close).classList.remove("open"));
+document.querySelectorAll(".tabs").forEach(tb => tb.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  tb.querySelectorAll(".tab").forEach(x => x.classList.remove("active")); t.classList.add("active");
+  tb.closest(".box").querySelectorAll(".tc").forEach(c => c.style.display = "none"); $(t.dataset.tab).style.display = "block";
+}));
+$("exitAppBtn").onclick = () => { if (confirm("خروج؟") && window.Capacitor?.Plugins?.App) window.Capacitor.Plugins.App.exitApp(); };
+$("saveRateBtn").onclick = () => { state.rate = Number($("rateInput").value)||0; save(); renderAll(); toast("✅ تم حفظ الصرف"); };
+
+$("addCatBtn").onclick = () => {
+  const name = $("newCatName").value.trim(), p10 = Math.min(10, Math.max(0, Number($("newCatProfit").value)||0));
+  if (!name) return toast("أدخل اسم الصنف");
+  state.cats.push({ id:gid("c"), name, p10, bNew:0, bUsd:0, origP:0, arch:false });
+  $("newCatName").value = ""; save(); renderAll(); toast("✅ أُضيف الصنف");
+};
+
+$("addDepBtn").onclick = () => {
+  const cat = state.cats.find(c => c.id === $("depCatSelect").value), curr = $("depCurrSelect").value, amt = Number($("depAmt").value)||0;
+  if (!cat || amt <= 0) return toast("بيانات غير صحيحة");
+  const inNew = conv(amt, curr, "new"); if (Number.isNaN(inNew)) return toast("أدخل سعر الصرف");
+  const origP = (inNew / 10) * cat.p10, netAmt = Math.max(0, amt - conv(origP, "new", curr));
+  addCatBal(cat, netAmt, curr); cat.origP = (cat.origP||0) + origP;
+  state.deps.push({ id:gid("d"), catId:cat.id, catName:cat.name, curr, amt, netAmt, origP, note:$("depNote").value, date:nowStr() });
+  $("depAmt").value = ""; save(); renderAll(); toast("✅ تم الإيداع");
+};
+
+$("addCbBtn").onclick = () => {
+  const curr = $("cbCurr").value, amt = Number($("cbAmt").value)||0; if (amt <= 0) return toast("أدخل مبلغاً");
+  if (curr === "new") state.cbNew += amt; else state.cbUsd = rUsd(state.cbUsd + amt);
+  state.cbDeps.push({ id:gid("cb"), curr, amt, note:$("cbNote").value, date:nowStr() });
+  $("cbAmt").value = ""; save(); renderAll(); toast("✅ أُضيف للصندوق");
+};
+
+$("submitExpBtn").onclick = () => {
+  const cat = state.cats.find(c => c.id === $("expCatSelect").value), curr = $("expCurr").value, amt = Number($("expAmt").value)||0;
+  if (!cat || amt <= 0 || !dedCatBal(cat, amt, curr)) return toast("الرصيد لا يكفي");
+  state.exps.push({ id:gid("e"), ext:false, catId:cat.id, catName:cat.name, curr, amt, note:$("expNote").value, date:nowStr() });
+  $("expAmt").value = ""; save(); renderAll(); toast("✅ تم الصرف");
+};
+
+$("submitExtBtn").onclick = () => {
+  const curr = $("extCurr").value, amt = Number($("extAmt").value)||0; if (amt <= 0) return;
+  const t = getTotals(), avail = curr === "new" ? t.cbTotal : conv(t.cbTotal, "new", "usd");
+  if (avail + 1e-5 >= amt) {
+    dedUnifiedCb(amt, curr); state.exps.push({ id:gid("e"), ext:true, curr, amt, note:$("extNote").value, date:nowStr() });
+    $("extAmt").value = ""; save(); renderAll(); toast("✅ تم الصرف الخارجي");
+  } else {
+    const short = amt - avail;
+    pendingSupp = { curr, amt, cbTake:avail, short, note:$("extNote").value };
+    $("suppMsg").textContent = `عجز الصندوق: ${fNew(short)} ${curr} — اختر صنفاً للإكمال:`;
+    $("suppBox").style.display = "block";
+  }
+};
+$("confirmSuppBtn").onclick = () => {
+  const cat = state.cats.find(c => c.id === $("suppCatSelect").value);
+  if (!pendingSupp || !cat || !dedCatBal(cat, pendingSupp.short, pendingSupp.curr)) return toast("رصيد الصنف لا يكفي");
+  if (pendingSupp.cbTake > 0) dedUnifiedCb(pendingSupp.cbTake, pendingSupp.curr);
+  state.exps.push({ id:gid("e"), ext:true, suppCatId:cat.id, suppAmt:pendingSupp.short, curr:pendingSupp.curr, amt:pendingSupp.amt, note:pendingSupp.note, date:nowStr() });
+  $("suppBox").style.display = "none"; $("extAmt").value = ""; pendingSupp = null; save(); renderAll(); toast("✅ تم السحب الذكي");
+};
+
+$("submitPersBtn").onclick = () => {
+  const amt = Number($("persAmt").value)||0; if (amt <= 0 || amt > getTotals().availSav + 1e-4) return toast("التوفير لا يكفي");
+  state.pers.push({ id:gid("p"), amt, note:$("persNote").value, date:nowStr() });
+  $("persAmt").value = ""; save(); renderAll(); toast("✅ تم السحب من التوفير");
+};
+
+$("debtDir").onchange = $("debtScope").onchange = () => {
+  const owe = $("debtDir").value === "owe";
+  $("debtScope").style.display = owe ? "none" : "block";
+  $("debtCatSelect").style.display = (!owe && $("debtScope").value === "category") ? "block" : "none";
+};
+$("submitDebtBtn").onclick = () => {
+  const dir = $("debtDir").value, scope = dir === "owe" ? "general" : $("debtScope").value;
+  const curr = $("debtCurr").value, amt = Number($("debtAmt").value)||0, person = $("debtPerson").value.trim() || "غير محدد";
+  if (amt <= 0) return toast("أدخل مبلغاً");
+  if (dir === "mine" && scope === "general" && !dedUnifiedCb(amt, curr)) return toast("صندوق النقد لا يكفي");
+  const cat = state.cats.find(c => c.id === $("debtCatSelect").value);
+  state.debts.push({ id:gid("db"), dir, scope, person, curr, amt, rem:amt, catId:cat?.id||"", catName:cat?.name||"", note:$("debtNote").value });
+  $("debtAmt").value = ""; save(); renderAll(); toast("✅ حُفظ الدين");
+};
+
+window.payDebt = id => {
+  const d = state.debts.find(x => x.id === id); if (!d) return;
+  const pay = Math.min(d.rem, Number(prompt(`المتبقي ${d.rem} ${d.curr} — أدخل الدفعة:`, d.rem)) || 0);
+  if (pay <= 0) return;
+  if (d.dir === "owe") { if (!dedUnifiedCb(pay, d.curr)) return toast("الرصيد لا يكفي"); }
+  else if (d.scope === "general") { if (d.curr === "new") state.cbNew += pay; else state.cbUsd = rUsd(state.cbUsd + pay); }
+  else {
+    const cat = state.cats.find(c => c.id === d.catId); if (!cat) return;
+    const origP = (conv(pay, d.curr, "new") / 10) * cat.p10;
+    addCatBal(cat, Math.max(0, pay - conv(origP, "new", d.curr)), d.curr); cat.origP += origP;
+  }
+  d.rem = rUsd(d.rem - pay); save(); renderAll(); toast("✅ سُجلت الدفعة");
+};
+window.archCat = id => { state.cats.find(c=>c.id===id).arch = true; save(); renderAll(); };
+window.restCat = id => { state.cats.find(c=>c.id===id).arch = false; save(); renderAll(); };
+window.delCat = id => { state.cats = state.cats.filter(c=>c.id!==id); save(); renderAll(); };
+window.delCb = id => { const x=state.cbDeps.find(i=>i.id===id); if(x){ if(x.curr==="new") state.cbNew-=x.amt; else state.cbUsd-=x.amt; } state.cbDeps=state.cbDeps.filter(i=>i.id!==id); save(); renderAll(); };
+window.delDep = id => { const x=state.deps.find(i=>i.id===id); const c=state.cats.find(i=>i.id===x?.catId); if(x&&c){ dedCatBal(c,x.netAmt,x.curr); c.origP=Math.max(0,c.origP-x.origP); } state.deps=state.deps.filter(i=>i.id!==id); save(); renderAll(); };
+window.delExp = id => { const x=state.exps.find(i=>i.id===id); if(x){ if(x.ext){ state.cbNew+=x.amt-(x.suppAmt||0); const sc=state.cats.find(c=>c.id===x.suppCatId); if(sc) addCatBal(sc,x.suppAmt,x.curr); } else { const c=state.cats.find(i=>i.id===x.catId); if(c) addCatBal(c,x.amt,x.curr); } } state.exps=state.exps.filter(i=>i.id!==id); save(); renderAll(); };
+window.delPers = id => { state.pers = state.pers.filter(i=>i.id!==id); save(); renderAll(); };
+window.delDebt = id => { const d=state.debts.find(i=>i.id===id); if(d&&d.dir==="mine"&&d.scope==="general"&&d.rem>0){ if(d.curr==="new") state.cbNew+=d.rem; else state.cbUsd+=d.rem; } state.debts=state.debts.filter(i=>i.id!==id); save(); renderAll(); };
+  </script>
   
