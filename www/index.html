@@ -306,4 +306,37 @@ function dedUnifiedCb(amt, curr) {
   return true;
 }
  </script>
+  <script>
+// === القسم 3: العرض والسجلات ===
+function renderAll() {
+  const t = getTotals(), r = state.rate;
+  $("cbNew").textContent = fNew(t.cbTotal) + " ل.س";
+  $("cbUsd").textContent = r > 0 ? fUsd(t.cbTotal / r) + " $" : "—";
+  $("vNew").textContent = fNew(t.vNew) + " ل.س";
+  $("vUsd").textContent = r > 0 ? fUsd(t.vNew / r) + " $" : "—";
+  $("pNet").textContent = fNew(t.netP); $("pOrig").textContent = fNew(t.origP);
+  $("svNew").textContent = fNew(t.availSav) + " ل.س";
+  $("svUsd").textContent = r > 0 ? fUsd(t.availSav / r) + " $" : "—";
+  $("rateBadge").textContent = r;
+
+  const act = state.cats.filter(c => !c.arch);
+  const opts = act.map(c => `<option value="${c.id}">${c.name}</option>`).join("");
+  ["depCatSelect","expCatSelect","debtCatSelect","suppCatSelect"].forEach(id => $(id).innerHTML = opts);
+
+  $("catList").innerHTML = act.map(c => `<div class="card"><div class="card-top">
+    <strong>${c.name} (${fNew(catBalIn(c,"new"))} ل.س)</strong>
+    <div><button class="btn-sm btn-wn" onclick="archCat('${c.id}')">أرشفة</button> <button class="btn-sm btn-bad" onclick="delCat('${c.id}')">حذف</button></div>
+  </div><div class="mu">ربح/10: ${c.p10} | صافي الربح: ${fNew((c.origP||0)*0.8)}</div></div>`).join("");
+
+  $("cbLogList").innerHTML = state.cbDeps.map(d => `<div class="card"><div class="card-top"><strong>${d.amt} ${d.curr}</strong><button class="btn-sm btn-bad" onclick="delCb('${d.id}')">حذف</button></div><div class="mu">${d.note} — ${d.date}</div></div>`).join("");
+  $("depLogList").innerHTML = state.deps.map(d => `<div class="card"><div class="card-top"><strong>${d.catName}: ${d.amt} ${d.curr}</strong><button class="btn-sm btn-bad" onclick="delDep('${d.id}')">حذف</button></div><div class="mu">${d.note} — ${d.date}</div></div>`).join("");
+  $("expLogList").innerHTML = state.exps.map(e => `<div class="card"><div class="card-top"><strong>${e.ext?"خارجي":e.catName}: ${e.amt} ${e.curr}</strong><button class="btn-sm btn-bad" onclick="delExp('${e.id}')">حذف</button></div><div class="mu">${e.note} — ${e.date}</div></div>`).join("");
+  $("persLogList").innerHTML = state.pers.map(p => `<div class="card"><div class="card-top"><strong>${fNew(p.amt)} ل.س</strong><button class="btn-sm btn-bad" onclick="delPers('${p.id}')">حذف</button></div><div class="mu">${p.note} — ${p.date}</div></div>`).join("");
+  $("debtLogList").innerHTML = state.debts.map(d => `<div class="card"><div class="card-top">
+    <strong>[${d.dir==="mine"?"لي":"عليي"}] ${d.person} — متبقي: ${d.rem} ${d.curr}</strong>
+    <div>${d.rem>0?`<button class="btn-sm btn-ok" onclick="payDebt('${d.id}')">سداد</button>`:""} <button class="btn-sm btn-bad" onclick="delDebt('${d.id}')">حذف</button></div>
+  </div><div class="mu">${d.scope==="category"?"صنف: "+d.catName:"صندوق"} — ${d.note}</div></div>`).join("");
+  $("archList").innerHTML = state.cats.filter(c=>c.arch).map(c => `<div class="card card-top"><span>${c.name}</span><button class="btn-sm btn-ok" onclick="restCat('${c.id}')">استعادة</button></div>`).join("");
+}
+  </script>
   
