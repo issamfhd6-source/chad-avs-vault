@@ -445,4 +445,50 @@ window.delExp = id => { const x=state.exps.find(i=>i.id===id); if(x){ if(x.ext){
 window.delPers = id => { state.pers = state.pers.filter(i=>i.id!==id); save(); renderAll(); };
 window.delDebt = id => { const d=state.debts.find(i=>i.id===id); if(d&&d.dir==="mine"&&d.scope==="general"&&d.rem>0){ if(d.curr==="new") state.cbNew+=d.rem; else state.cbUsd+=d.rem; } state.debts=state.debts.filter(i=>i.id!==id); save(); renderAll(); };
   </script>
-  
+  <script>
+// === القسم 5: الحاسبة والنسخ الاحتياطي والتهيئة ===
+$("calcKeys").onclick = e => {
+  const k = e.target.dataset.k; if (!k) return;
+  if (k === "C") calcExpr = "";
+  else if (k === "DEL") calcExpr = calcExpr.slice(0, -1);
+  else if (k === "=") { try { calcExpr = String(Function("return (" + calcExpr + ")")()); } catch(_){} }
+  else calcExpr += k;
+  $("calcExpr").textContent = calcExpr; $("calcRes").textContent = calcExpr || "0";
+};
+$("applyCalcBtn").onclick = () => {
+  const v = Number($("calcRes").textContent)||0;
+  $("expAmt").value = v; $("extAmt").value = v; $("calcModal").classList.remove("open"); toast("📤 رُحّل المبلغ");
+};
+
+$("exportBtn").onclick = async () => {
+  const json = JSON.stringify(state, null, 2), name = `ChadAVS_${Date.now()}.json`;
+  if (window.Capacitor?.Plugins?.Filesystem) {
+    const { Filesystem, Directory, Encoding } = window.Capacitor.Plugins;
+    const res = await Filesystem.writeFile({ path: name, data: json, directory: Directory.Cache, encoding: Encoding.UTF8 });
+    await window.Capacitor.Plugins.Share.share({ title: name, url: res.uri });
+  } else {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json])); a.download = name; a.click();
+  }
+  toast("✅ تم التصدير");
+};
+
+$("importBtn").onclick = () => $("importFileInput").click();
+$("importFileInput").onchange = e => {
+  const f = e.target.files?.[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try { const d = JSON.parse(ev.target.result); if (d.cats) { Object.assign(state, d); save(); renderAll(); toast("✅ تم الاستيراد"); } }
+    catch(_) { toast("⚠️ ملف غير صالح"); }
+  };
+  r.readAsText(f);
+};
+
+$("resetBtn").onclick = () => {
+  if (confirm("حذف كل شيء؟")) { localStorage.removeItem(KEY); location.reload(); }
+};
+
+load(); renderAll();
+</script>
+</body>
+</html>
+
